@@ -25,6 +25,9 @@ export function withAgentPaywall(
   config: AgentPaywallConfig,
   handler: NextHandler,
 ) {
+  if (config.network === 'mainnet-beta' && (!config.replayStore || config.allowReplay === true)) {
+    throw new Error('Mainnet requires a shared atomic replayStore and replay protection enabled.');
+  }
   const replayStore = config.replayStore ?? defaultReplayStore;
   if (!config.replayStore) maybeWarnAboutMultiInstanceReplay();
 
@@ -80,12 +83,13 @@ export function withAgentPaywall(
     }
 
     if (config.platformApiKey) {
-      recordTransaction({
+      await recordTransaction({
         txSignature: paymentProof,
         apiId: config.apiId,
-        consumerWallet: result.senderWallet ?? 'unknown',
-        amountUsdc: result.actualAmountUsdc ?? config.priceUsdc,
+        consumerWallet: result.senderWallet,
+        amountUsdc: result.actualAmountUsdc,
         platformApiKey: config.platformApiKey,
+        onError: config.onError,
         userAgent: request.headers.get('user-agent') ?? undefined,
       });
     }

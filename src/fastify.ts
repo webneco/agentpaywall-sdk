@@ -27,6 +27,9 @@ type FastifyReply = {
  * Creates a Fastify preHandler that enforces USDC payment before allowing access to a route handler.
  */
 export function agentPaywallFastify(config: AgentPaywallConfig) {
+  if (config.network === 'mainnet-beta' && (!config.replayStore || config.allowReplay === true)) {
+    throw new Error('Mainnet requires a shared atomic replayStore and replay protection enabled.');
+  }
   const replayStore = config.replayStore ?? defaultReplayStore;
   if (!config.replayStore) maybeWarnAboutMultiInstanceReplay();
 
@@ -88,12 +91,17 @@ export function agentPaywallFastify(config: AgentPaywallConfig) {
     }
 
     if (config.platformApiKey) {
-      recordTransaction({
+      await recordTransaction({
         txSignature: paymentProof,
         apiId: config.apiId,
-        consumerWallet: result.senderWallet ?? 'unknown',
-        amountUsdc: result.actualAmountUsdc ?? config.priceUsdc,
+        consumerWallet: result.senderWallet,
+        amountUsdc: result.actualAmountUsdc,
         platformApiKey: config.platformApiKey,
+        onError: config.onError,
+        userAgent:
+          typeof req.headers['user-agent'] === 'string'
+            ? req.headers['user-agent']
+            : undefined,
       });
     }
   };

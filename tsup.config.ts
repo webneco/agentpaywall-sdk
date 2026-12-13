@@ -1,7 +1,7 @@
 import { defineConfig } from 'tsup';
 
 export default defineConfig({
-  entry: ['src/index.ts', 'src/nextjs.ts', 'src/fastify.ts'],
+  entry: ['src/index.ts', 'src/nextjs.ts', 'src/fastify.ts', 'src/client.ts'],
   format: ['esm', 'cjs'],
   dts: true,
   sourcemap: true,
