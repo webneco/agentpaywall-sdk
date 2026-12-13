@@ -1,15 +1,11 @@
 # @agentpaywall/sdk
 
 [![npm version](https://img.shields.io/npm/v/@agentpaywall/sdk.svg)](https://www.npmjs.com/package/@agentpaywall/sdk)
-[![npm downloads](https://img.shields.io/npm/dm/@agentpaywall/sdk.svg)](https://www.npmjs.com/package/@agentpaywall/sdk)
-[![TypeScript](https://img.shields.io/badge/TypeScript-ready-blue.svg)](https://www.typescriptlang.org/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-purple.svg)](LICENSE)
 
-**HTTP 402 Payment Required middleware for Node.js APIs** — drop-in pay-per-call micropayments, settled in **USDC on Solana**.
+Drop-in micropayment middleware for APIs, settled in **USDC on Solana**.
 
-Monetize any Express, Next.js or Fastify API in two lines of code and start earning USDC per request - no billing system, no minimums, no chargebacks. Built for **AI agents** and machine-to-machine payments: agents read the 402 JSON, pay on-chain, and retry automatically.
-
-**Keywords:** API monetization · pay-per-request API · HTTP 402 · USDC payments · Solana payments · stablecoin micropayments · AI agent payments · Express / Next.js / Fastify paywall middleware
+Add two lines of code to any Express or Next.js API and start earning USDC per call - no billing system, no minimums, no chargebacks.
 
 ## How it works
 
@@ -74,7 +70,7 @@ export const GET = withAgentPaywall(config, async (request) => {
 
 ```ts
 import Fastify from 'fastify';
-import { agentPaywallFastify } from '@agentpaywall/sdk/fastify';
+import { verifyUSDCPayment, build402Response } from '@agentpaywall/sdk';
 
 const config = {
   priceUsdc: 0.001,
@@ -84,7 +80,26 @@ const config = {
 
 const fastify = Fastify();
 
-fastify.addHook('preHandler', agentPaywallFastify(config));
+fastify.addHook('preHandler', async (request, reply) => {
+  const proof = request.headers['x-payment-proof'];
+  if (!proof) {
+    return reply.status(402).send(build402Response(config));
+  }
+
+  const result = await verifyUSDCPayment({
+    txSignature: proof as string,
+    expectedRecipient: config.recipientWallet,
+    expectedAmountUsdc: config.priceUsdc,
+    rpcUrl: 'https://api.devnet.solana.com',
+  });
+
+  if (!result.valid) {
+    return reply.status(402).send({
+      ...build402Response(config),
+      verificationError: result.error,
+    });
+  }
+});
 
 fastify.get('/api/data', async () => {
   return { data: 'premium content' };
@@ -93,7 +108,31 @@ fastify.get('/api/data', async () => {
 fastify.listen({ port: 3000 });
 ```
 
-## Configuration
+## Paying for calls (AI agents & clients)
+
+`@agentpaywall/sdk/client` handles the 402 → pay → retry loop for you.
+
+```ts
+import { Keypair } from '@solana/web3.js';
+import { createKeypairPayer, createPaywallFetch } from '@agentpaywall/sdk/client';
+
+const paidFetch = createPaywallFetch({
+  pay: createKeypairPayer({
+    keypair: Keypair.fromSecretKey(mySecretKey),
+    rpcUrl: 'https://api.devnet.solana.com', // your own RPC, not the API's
+  }),
+  maxPriceUsdc: 0.01, // never pay more than this per call
+});
+
+const res = await paidFetch('https://api.example.com/data');
+console.log(await res.json());
+```
+
+- `maxPriceUsdc` is required. A 402 asking for more throws `PaymentError('PRICE_EXCEEDS_MAX')` before any money moves.
+- `createKeypairPayer` only sends devnet/mainnet USDC by default (`allowedMints` to override) and waits for `confirmed` commitment.
+- Bring your own wallet by passing any `pay: (details) => Promise<signature>` function instead.
+- Request bodies are sent twice when payment is needed, so use replayable bodies (string, Blob, FormData), not streams.
+
 
 | Option | Type | Required | Default | Description |
 |--------|------|----------|---------|-------------|
@@ -101,15 +140,9 @@ fastify.listen({ port: 3000 });
 | `recipientWallet` | `string` | Yes | - | Solana wallet (base58) that receives USDC |
 | `apiId` | `string` | Yes | - | API ID for tracking and analytics |
 | `platformApiKey` | `string` | No | - | API key to report transactions to the dashboard |
-| `rpcUrl` | `string` | No | devnet/mainnet | Solana RPC endpoint |
+| `rpcUrl` | `string` | No | devnet | Solana RPC endpoint |
 | `usdcMintAddress` | `string` | No | auto | USDC mint (auto-detected from RPC URL) |
 | `network` | `'devnet' \| 'mainnet-beta'` | No | `'devnet'` | Solana network |
-| `allowReplay` | `boolean` | No | `false` | Allow the same transaction signature to be used multiple times (security risk) |
-| `replayStore` | `ReplayStore` | No | in-memory | Custom replay protection store (required for multi-instance deployments) |
-| `onPaymentVerified` | `(tx: VerifiedPayment) => void` | No | - | Callback invoked when payment is successfully verified |
-| `onError` | `(scope: string, error: unknown) => void` | No | - | Callback for logging/monitoring verification errors |
-| `verifyTimeout` | `number` | No | `30000` | RPC verification timeout in milliseconds |
-| `maxTxAgeSeconds` | `number` | No | `300` | Maximum age of Solana transaction in seconds (5 minutes) |
 
 ## API Reference
 
@@ -117,149 +150,29 @@ fastify.listen({ port: 3000 });
 
 Express middleware. Returns `402` for unpaid requests, verifies payment, then calls `next()`.
 
-**Usage:**
-```ts
-app.use(agentPaywall(config));
-```
-
 ### `withAgentPaywall(config, handler)`
 
 Next.js App Router wrapper. Returns `402` for unpaid requests, verifies payment, then calls your handler.
-
-**Usage:**
-```ts
-export const GET = withAgentPaywall(config, async (request) => {
-  return Response.json({ data: 'premium content' });
-});
-```
-
-### `agentPaywallFastify(config)`
-
-Fastify preHandler hook. Returns `402` for unpaid requests, verifies payment, then continues to route handler.
-
-**Usage:**
-```ts
-fastify.addHook('preHandler', agentPaywallFastify(config));
-```
 
 ### `verifyUSDCPayment(params)`
 
 Low-level verification function. Checks a Solana transaction for a USDC transfer matching the expected amount and recipient. Never throws - returns `{ valid: false, error }` on failure.
 
-**Parameters:**
-- `txSignature` (string) - Solana transaction signature to verify
-- `expectedRecipient` (string) - Wallet address that should receive USDC
-- `expectedAmountUsdc` (number) - USDC amount (decimal, e.g., `0.001`)
-- `rpcUrl` (string) - Solana RPC endpoint
-- `usdcMintAddress?` (string) - USDC token mint (auto-detected for public RPCs)
-- `timeoutMs?` (number) - RPC request timeout (default: 30000ms)
-- `maxTxAgeSeconds?` (number) - Maximum transaction age in seconds (default: 300s)
-- `onError?` (callback) - Error callback for logging
-
-**Returns:**
-```ts
-{
-  valid: boolean;
-  actualAmountUsdc?: number;
-  senderWallet?: string;
-  error?: string;
-  errorCode?: VerificationErrorCode;
-}
-```
-
 ### `build402Response(config)`
 
-Builds the standard 402 JSON response payload with payment instructions. Called automatically by middleware.
+Builds the standard 402 JSON response payload with payment instructions.
+
+### `fetchWithPayment(input, init, options)` / `createPaywallFetch(options)`
+
+From `@agentpaywall/sdk/client`. `fetch()` that pays AgentPaywall 402 challenges and retries with `X-Payment-Proof`. Non-AgentPaywall responses are returned untouched.
+
+### `createKeypairPayer(options)`
+
+From `@agentpaywall/sdk/client`. A payment function that signs a USDC `TransferChecked` (plus memo) with a local `Keypair`.
 
 ### `recordTransaction(params)`
 
-Fire-and-forget function that reports verified payments to the AgentPaywall dashboard (optional).
-
-### `createInMemoryReplayStore(options?)`
-
-Creates an in-memory replay protection store. **For single-process deployments only.**
-
-```ts
-const store = createInMemoryReplayStore({ maxEntries: 10000 });
-const config = { ...baseConfig, replayStore: store };
-```
-
-⚠️ **Multi-instance deployments (Vercel, Lambda, Cloudflare) MUST provide a shared store** (Redis, Durable Objects, etc.) to prevent double-spending.
-
-## Security & Best Practices
-
-### Replay Attack Protection
-
-AgentPaywall prevents replay attacks where a single valid transaction could be reused across multiple requests:
-
-- By default, each transaction signature can only be verified **once**
-- The `replayStore` interface is pluggable — provide your own for multi-instance deployments
-- Default in-memory store is safe for single-process only (Node.js apps)
-
-**For Vercel/Serverless:** You MUST provide a shared replay store (Redis/Upstash recommended):
-
-```ts
-import { Redis } from '@upstash/redis';
-
-const redis = new Redis({
-  url: process.env.UPSTASH_REDIS_REST_URL,
-  token: process.env.UPSTASH_REDIS_REST_TOKEN,
-});
-
-const replayStore = {
-  async seen(signature: string) {
-    const exists = await redis.exists(signature);
-    if (!exists) {
-      await redis.setex(signature, 3600, '1'); // 1-hour TTL
-    }
-    return !!exists;
-  },
-};
-
-const config = {
-  ...baseConfig,
-  replayStore,
-};
-```
-
-### Transaction Freshness
-
-Transactions older than `maxTxAgeSeconds` (default: 300 seconds / 5 minutes) are rejected:
-
-- Defends against old replayed signatures being discovered
-- Provides a time window for legitimate payment confirmations
-- Customize based on your UX requirements
-
-```ts
-const config = {
-  ...baseConfig,
-  maxTxAgeSeconds: 600, // 10 minutes
-};
-```
-
-### Token-2022 Transfer Fees
-
-AgentPaywall correctly handles Solana's Token-2022 extension (transfer fees):
-
-- Verification uses **balance deltas**, not instruction `amount` fields
-- Receiver's actual credit is what matters, not what was sent
-- This prevents attackers from circumventing verification via transfer-fee extensions
-
-### Custom RPC Endpoints
-
-For authenticated or private RPC endpoints, **you must provide `usdcMintAddress` explicitly**:
-
-```ts
-const config = {
-  priceUsdc: 0.001,
-  recipientWallet: 'YOUR_WALLET',
-  apiId: 'your-api-id',
-  rpcUrl: 'https://helius.rpcpool.com/?api-key=YOUR_KEY', // Custom RPC
-  usdcMintAddress: 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v', // Explicit on mainnet
-};
-```
-
-The library only auto-detects USDC mint for Solana's public RPC hosts (security-first design).
+Fire-and-forget function that reports verified payments to the AgentPaywall dashboard.
 
 ## 402 Response Format
 
@@ -299,7 +212,7 @@ The library only auto-detects USDC mint for Solana's public RPC hosts (security-
 
 ## Dashboard
 
-Track earnings, API calls, and transactions in real time at [agentpaywall.vercel.app](https://agentpaywall.vercel.app).
+Track earnings, API calls, and transactions in real time at [apwall-web.vercel.app](https://apwall-web.vercel.app).
 
 ## License
 

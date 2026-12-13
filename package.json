@@ -1,6 +1,6 @@
 {
   "name": "@agentpaywall/sdk",
-  "version": "0.3.1",
+  "version": "0.4.0",
   "description": "HTTP 402 Payment Required middleware for Express, Next.js and Fastify: monetize any API with pay-per-call USDC micropayments on Solana, built for AI agents.",
   "license": "MIT",
   "author": "Webneco",
@@ -58,6 +58,11 @@
       "types": "./dist/fastify.d.ts",
       "import": "./dist/fastify.mjs",
       "require": "./dist/fastify.js"
+    },
+    "./client": {
+      "types": "./dist/client.d.ts",
+      "import": "./dist/client.mjs",
+      "require": "./dist/client.js"
     }
   },
   "files": [
@@ -82,7 +87,7 @@
     "vitest": "^2.1.8"
   },
   "peerDependencies": {
-    "@solana/spl-token": ">=0.3.0",
+    "@solana/spl-token": ">=0.3.8",
     "@solana/web3.js": ">=1.0.0",
     "express": ">=4.0.0",
     "fastify": ">=4.0.0"
