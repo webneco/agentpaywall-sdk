@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 360" width="1280" height="360" role="img" aria-label="AgentPaywall SDK. Charge per API call with HTTP 402 and USDC on Solana" font-family="'Segoe UI', -apple-system, BlinkMacSystemFont, Helvetica, Arial, 'Nirmala UI', sans-serif">
+<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#08150f"/><stop offset="1" stop-color="#10331e"/></linearGradient></defs>
+<rect x="0" y="0" width="1280" height="360" rx="22" fill="url(#g)" />
+<g transform="translate(60 50) scale(0.59)"><rect x="0" y="0" width="440" height="440" rx="52" fill="#123921" />
+<rect x="56" y="70" width="328" height="168" rx="24" fill="#e6e9e7" /><text x="220" y="192" font-size="116" font-weight="700" fill="#4ade80" text-anchor="middle">402</text><circle cx="134" cy="334" r="50" fill="#2f8f5b" /><circle cx="134" cy="334" r="36" fill="none" stroke="#fff" stroke-width="6" opacity=".75"/><text x="134" y="353" font-size="52" font-weight="700" fill="#fff" text-anchor="middle">$</text><path d="M202 334 h44 M230 316 l18 18 l-18 18" fill="none" stroke="#2d884f" stroke-width="12" stroke-linecap="round" stroke-linejoin="round" /><circle cx="310" cy="334" r="50" fill="#2fbf71" /><path d="M288 336 l15 15 l29 -31" fill="none" stroke="#fff" stroke-width="13" stroke-linecap="round" stroke-linejoin="round" />
+</g>
+<rect x="372" y="73" width="64" height="7" rx="3.5" fill="#4ade80" />
+<text x="372" y="167" font-size="76" font-weight="700" fill="#f4f7fb">AgentPaywall SDK</text>
+<text x="372" y="232" font-size="31" fill="#c4dddc">Charge per API call with HTTP</text>
+<text x="372" y="273" font-size="31" fill="#c4dddc">402 and USDC on Solana</text>
+</svg>

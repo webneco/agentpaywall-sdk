@@ -1,3 +1,8 @@
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/img/banner-dark.svg">
+  <img src="docs/img/banner-light.svg" alt="AgentPaywall SDK. Charge per API call with HTTP 402 and USDC on Solana." width="100%">
+</picture>
+
 # @agentpaywall/sdk
 
 [![npm version](https://img.shields.io/npm/v/@agentpaywall/sdk.svg)](https://www.npmjs.com/package/@agentpaywall/sdk)
@@ -217,3 +222,7 @@ Track earnings, API calls, and transactions in real time at [apwall-web.vercel.a
 ## License
 
 [MIT](LICENSE)
+
+---
+
+If AgentPaywall SDK is useful to you, please give this repo a star. It helps other people find it.
