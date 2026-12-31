@@ -12,6 +12,8 @@ Drop-in micropayment middleware for APIs, settled in **USDC on Solana**.
 
 Add two lines of code to any Express or Next.js API and start earning USDC per call - no billing system, no minimums, no chargebacks.
 
+**Live site:** https://apwall-web.vercel.app | **Docs:** https://apwall-web.vercel.app/docs
+
 ## How it works
 
 ```
